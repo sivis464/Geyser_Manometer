@@ -1016,15 +1016,15 @@
   function getActiveTankCount() {
     if (state.mode === "lab") return state.tanks.length;
     if (state.level <= 1) return 1;
-    if (state.level <= 3) return 2;
-    return state.tanks.length;
+    if (state.level === 2) return 2;
+    return state.tanks.length; // Level 3+ (Eruption Zone): all 3 tanks active
   }
 
   function updateAmbientCycle(dt) {
     state.ambientCycleTimer -= dt;
     if (state.ambientCycleTimer <= 0) {
       state.ambientPhase = state.ambientPhase === "expansion" ? "contraction" : "expansion";
-      state.ambientCycleTimer = state.level <= 1 ? 22 : state.level === 2 ? 11 : 10;
+      state.ambientCycleTimer = state.level <= 1 ? 22 : state.level === 2 ? 11 : 6 + Math.random() * 5;
       if (state.phase === "playing") {
         showBanner(
           state.ambientPhase === "expansion"
@@ -1049,10 +1049,17 @@
 
     for (let i = 0; i < activeCount; i++) {
       const tank = state.tanks[i];
-      const indieVent = (i === 0 && input.keys.has("KeyQ")) || (i === 1 && input.keys.has("KeyD"));
-      // Alternating tank pressure spikes during Level 2+ active magma surges
-      const altTargetIdx = Math.floor(state.time / 2.2) % activeCount;
-      const spikeBoost = state.level >= 2 && state.surgeState === "active" && i === altTargetIdx ? 6.5 : 0;
+      const indieVent =
+        (i === 0 && input.keys.has("KeyQ")) ||
+        (i === 1 && input.keys.has("KeyD")) ||
+        (i === 2 && input.keys.has("KeyF"));
+      // Rapid alternating tank pressure spikes on Level 3+ Eruption Zone
+      const spikePeriod = state.level >= 3 ? 1.3 : 2.2;
+      const altTargetIdx = Math.floor(state.time / spikePeriod) % activeCount;
+      const spikeBoost =
+        state.level >= 2 && state.surgeState === "active" && i === altTargetIdx
+          ? (state.level >= 3 ? 9.0 : 6.5)
+          : 0;
       const flowDelta = state.valveOpen || indieVent
         ? -(indieVent ? 20 : 15) * dt
         : ((state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) + ambientPressureRate + spikeBoost) * dt;
@@ -2566,7 +2573,7 @@
       ctx.fillStyle = "#f4f7fb";
       ctx.font = "700 9.5px ui-monospace, Menlo, Consolas, monospace";
       ctx.textAlign = "right";
-      const ventHint = activeCount >= 2 && i === 0 ? "[Q] " : activeCount >= 2 && i === 1 ? "[D] " : "";
+      const ventHint = activeCount >= 2 && i === 0 ? "[Q] " : activeCount >= 2 && i === 1 ? "[D] " : activeCount >= 3 && i === 2 ? "[F] " : "";
       ctx.fillText(`${ventHint}${tank.id} ${Math.round(tank.pressure)}`, tx + tw - 6, ty + 16.5);
 
       // Steam leakage puffs when warning or critical
