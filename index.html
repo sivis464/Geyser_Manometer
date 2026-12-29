@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geyser Manometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true"></span>
+        <div>
+          <h1>Geyser Manometer</h1>
+          <p class="subtitle">Geothermal Pressure Station · 1000×600 Instrument Canvas</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="mode-switch" role="group" aria-label="Operating Mode">
+          <button id="btn-mode-game" class="seg-btn active" type="button">Shift Game</button>
+          <button id="btn-mode-lab" class="seg-btn" type="button">Lab Sandbox</button>
+        </div>
+        <button id="btn-audio" class="icon-btn" type="button" aria-pressed="true" title="Toggle Audio (M)">
+          <span id="audio-label">SFX On</span>
+        </button>
+        <button id="btn-reset" class="icon-btn" type="button" title="Reset Station (R)">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-frame">
+      <div class="canvas-bezel">
+        <canvas id="gameCanvas" width="1000" height="600" aria-label="Geyser Manometer interactive simulation canvas"></canvas>
+      </div>
+    </main>
+
+    <footer class="control-strip">
+      <div class="hint-group">
+        <span class="key-pill"><kbd>W</kbd> / <kbd>↑</kbd> Raise Heat</span>
+        <span class="key-pill"><kbd>S</kbd> / <kbd>↓</kbd> Lower Heat</span>
+        <span class="key-pill"><kbd>Space</kbd> Hold Relief Valve</span>
+        <span class="key-pill"><kbd>E</kbd> Trigger Eruption</span>
+        <span class="key-pill"><kbd>P</kbd> Pause</span>
+      </div>
+      <div class="mouse-tip">Tip: Click &amp; drag directly on the Heat lever or hold the Brass Valve wheel inside the canvas.</div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
