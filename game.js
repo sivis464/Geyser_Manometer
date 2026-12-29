@@ -10,6 +10,7 @@
   const SAFE_MIN_PSI = 20;
   const SAFE_MAX_PSI = 88;
   const CRITICAL_PSI = 106;
+  const EQUALIZE_THRESHOLD_PSI = 4.0;
   const STORAGE_KEY = "geyser_manometer_best_v1";
 
   // External toolbar elements
@@ -244,6 +245,8 @@
     pressure: 44, // PSI (0..120)
     pressureDiff: 0, // ΔP between geyser chamber and tank manifold (PSI)
     pressureSafe: true,
+    equalized: false,
+    equalizedBonusCooldown: 0,
     pressureVel: 0,
     temperature: 145, // °C (computed from pressure & heat)
     tanks: [
@@ -913,6 +916,23 @@
     const avgTankPsi = sumPressure / state.tanks.length;
     state.pressureDiff = state.pressure - avgTankPsi;
     state.pressureSafe = state.pressure >= SAFE_MIN_PSI && state.pressure <= SAFE_MAX_PSI;
+
+    // Equalization mechanic: detect when both U-tube columns balance within safe ΔP threshold
+    state.equalizedBonusCooldown = Math.max(0, state.equalizedBonusCooldown - dt);
+    const wasEqualized = state.equalized;
+    state.equalized = state.pressureSafe && Math.abs(state.pressureDiff) <= EQUALIZE_THRESHOLD_PSI;
+
+    if (state.equalized && !wasEqualized && state.phase === "playing" && state.equalizedBonusCooldown <= 0) {
+      state.equalizedBonusCooldown = 6;
+      if (state.mode === "game") {
+        state.score += 75;
+        if (state.score > state.bestScore) state.bestScore = Math.floor(state.score);
+        showBanner("✓ COLUMNS EQUALIZED · +75", "teal", 2.1);
+      } else {
+        showBanner("✓ COLUMNS EQUALIZED", "teal", 1.8);
+      }
+      sfx.playChime(783.99, 0.24, 0.085);
+    }
   }
 
   function updateSprings(dt) {
@@ -2013,6 +2033,21 @@
     const diffCm = ((state.displayPsi / MAX_PSI) * 184).toFixed(1);
     const deltaSign = state.pressureDiff >= 0 ? "+" : "";
     ctx.fillText(`Δh ${diffCm} cmHg  ·  ΔP ${deltaSign}${state.pressureDiff.toFixed(1)} PSI`, midX, 558);
+
+    // Equalization success indicator pill on the manometer panel
+    if (state.equalized && state.phase === "playing") {
+      roundRect(px + 66, py + 79, pw - 132, 20, 10);
+      ctx.fillStyle = "rgba(46, 184, 152, 0.24)";
+      ctx.fill();
+      ctx.strokeStyle = "#64f5cf";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#7afad8";
+      ctx.font = "700 10px ui-monospace, Menlo, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("EQUALIZED ✓", px + pw / 2, py + 93);
+    }
   }
 
   function drawDialAndControlsPanel() {
