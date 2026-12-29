@@ -235,10 +235,18 @@
   // Game / simulation state
   const state = {
     mode: "game", // "game" | "lab"
-    phase: "title", // "title" | "playing" | "paused" | "gameover"
+    phase: "title", // "title" | "playing" | "paused" | "win" | "gameover"
+    playerStatus: "ready", // "ready" | "active" | "paused" | "won" | "lost"
     time: 0,
+    timer: 0, // Active shift elapsed timer (seconds)
     pressure: 44, // PSI (0..120)
     pressureVel: 0,
+    temperature: 145, // °C (computed from pressure & heat)
+    tanks: [
+      { id: "T1", level: 35, max: 100, status: "normal" },
+      { id: "T2", level: 25, max: 100, status: "normal" },
+      { id: "T3", level: 20, max: 100, status: "normal" },
+    ],
     displayPsi: 44, // damped spring value for U-tube slosh
     displayPsiVel: 0,
     needlePsi: 44,
@@ -254,6 +262,8 @@
     comboTimer: 0,
     inZoneTime: 0,
     shift: 1,
+    level: 1,
+    maxLevel: 5,
     surveyProgress: 0, // 0..100 per shift
     targetCenter: 58,
     targetNextCenter: 58,
@@ -349,6 +359,13 @@
   function resetSimulation(nextPhase) {
     state.pressure = 42;
     state.pressureVel = 0;
+    state.temperature = 142;
+    state.timer = 0;
+    state.tanks = [
+      { id: "T1", level: 32, max: 100, status: "normal" },
+      { id: "T2", level: 24, max: 100, status: "normal" },
+      { id: "T3", level: 18, max: 100, status: "normal" },
+    ];
     state.displayPsi = 42;
     state.displayPsiVel = 0;
     state.needlePsi = 42;
@@ -362,6 +379,7 @@
     state.comboTimer = 0;
     state.inZoneTime = 0;
     state.shift = 1;
+    state.level = 1;
     state.surveyProgress = 0;
     state.targetCenter = 56;
     state.targetNextCenter = 56;
@@ -388,6 +406,45 @@
     } else {
       state.phase = "title";
     }
+    state.playerStatus = state.phase === "playing" ? "active" : state.phase === "paused" ? "paused" : state.phase === "win" ? "won" : state.phase === "gameover" ? "lost" : "ready";
+  }
+
+  // Explicit state transition helpers
+  function initGame() {
+    resetSimulation("title");
+  }
+
+  function togglePause() {
+    if (state.phase === "playing") {
+      state.phase = "paused";
+      state.playerStatus = "paused";
+    } else if (state.phase === "paused") {
+      state.phase = "playing";
+      state.playerStatus = "active";
+    }
+  }
+
+  function restartGame() {
+    resetSimulation("playing");
+    sfx.playChime(523.25, 0.2, 0.09);
+  }
+
+  function winGame() {
+    state.phase = "win";
+    state.playerStatus = "won";
+    state.score += 500;
+    if (state.score > state.bestScore) state.bestScore = Math.floor(state.score);
+    saveBestScore(state.bestScore);
+    sfx.playShiftUp();
+    showBanner("ALL LEVELS STABILIZED!", "teal", 3.0);
+  }
+
+  function loseGame() {
+    state.integrity = 0;
+    state.phase = "gameover";
+    state.playerStatus = "lost";
+    saveBestScore(state.bestScore);
+    triggerEruption(true);
   }
 
   function setMode(mode) {
@@ -468,6 +525,39 @@
 
     if (state.phase === "title" && state.mode === "game") {
       if (pointInRect(x, y, UI.startBtn)) input.hover = "start";
+    } else if (state.phase === "win") {
+      roundRect(cx, 172, cw, 298, 14);
+      ctx.fillStyle = "rgba(12, 32, 36, 0.95)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(73, 214, 179, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#64f5cf";
+      ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("STATION STABILIZED!", 500, 228);
+
+      ctx.fillStyle = "#ffd147";
+      ctx.font = "700 13px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText(`COMPLETED ALL ${state.maxLevel} LEVELS`, 500, 256);
+
+      const stats = [
+        { label: "FINAL SCORE", val: String(Math.floor(state.score)) },
+        { label: "BEST", val: String(state.bestScore) },
+        { label: "TIME", val: `${state.timer.toFixed(1)}s` },
+      ];
+      stats.forEach((s, idx) => {
+        const sx = cx + 96 + idx * 144;
+        ctx.fillStyle = "#99abb8";
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText(s.label, sx, 308);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 22px ui-monospace, Menlo, Consolas, monospace";
+        ctx.fillText(s.val, sx, 336);
+      });
+
+      drawCanvasButton(UI.retryBtn, "PLAY AGAIN", input.hover === "retry");
     } else if (state.phase === "gameover") {
       if (pointInRect(x, y, UI.retryBtn)) input.hover = "retry";
     } else if (state.phase === "paused") {
@@ -497,10 +587,9 @@
       return;
     }
 
-    if (state.phase === "gameover") {
+    if (state.phase === "gameover" || state.phase === "win") {
       if (pointInRect(x, y, UI.retryBtn)) {
-        resetSimulation("playing");
-        sfx.playChime(523.25, 0.2, 0.09);
+        restartGame();
       }
       return;
     }
@@ -693,6 +782,18 @@
 
     const dP = heatGeneration + surgeBoost + tremor - naturalLoss - valveLoss - eruptLoss;
     state.pressure = clamp(state.pressure + dP * dt, 0, MAX_PSI);
+    state.temperature = 100 + (state.pressure / MAX_PSI) * 105 + state.heat * 18;
+    state.timer += dt;
+
+    // Update geothermal containment tanks based on current pressure & valve venting
+    for (let i = 0; i < state.tanks.length; i++) {
+      const tank = state.tanks[i];
+      const delta = state.valveOpen
+        ? -14 * dt
+        : (state.pressure / MAX_PSI - 0.35) * (5 + i * 1.4) * dt;
+      tank.level = clamp(tank.level + delta, 0, tank.max);
+      tank.status = tank.level >= 88 ? "critical" : tank.level >= 65 ? "high" : "normal";
+    }
 
     // Damped spring physics for U-tube mercury & analog needle
     updateSprings(dt);
@@ -734,10 +835,15 @@
         state.bestScore = Math.floor(state.score);
       }
 
-      // Advance shift when Survey Meter completes
+      // Advance shift/level when Survey Meter completes
       if (state.surveyProgress >= 100) {
+        if (state.shift >= state.maxLevel) {
+          winGame();
+          return;
+        }
         state.surveyProgress = 0;
         state.shift += 1;
+        state.level = state.shift;
         state.score += 180 * state.shift;
         if (state.score > state.bestScore) {
           state.bestScore = Math.floor(state.score);
@@ -746,7 +852,7 @@
         state.targetHalfWidth = Math.max(6.5, 11.5 - (state.shift - 1) * 0.8);
         state.integrity = Math.min(100, state.integrity + 18);
         sfx.playShiftUp();
-        showBanner(`SHIFT ${state.shift} · TOLERANCE ±${state.targetHalfWidth.toFixed(0)} PSI`, "teal", 2.6);
+        showBanner(`LEVEL ${state.level} · TOLERANCE ±${state.targetHalfWidth.toFixed(0)} PSI`, "teal", 2.6);
       }
 
       // Critical overpressure damage
@@ -755,10 +861,7 @@
         state.shake = Math.max(state.shake, 3 + (state.pressure - CRITICAL_PSI) * 0.32);
         sfx.playWarningTick();
         if (state.integrity <= 0) {
-          state.integrity = 0;
-          state.phase = "gameover";
-          saveBestScore(state.bestScore);
-          triggerEruption(true);
+          loseGame();
           return;
         }
       } else if (state.pressure >= 90) {
@@ -2255,6 +2358,39 @@
       ctx.fillText("Press P or click Resume to continue monitoring.", 500, 304);
 
       drawCanvasButton(UI.resumeBtn, "RESUME", input.hover === "resume");
+    } else if (state.phase === "win") {
+      roundRect(cx, 172, cw, 298, 14);
+      ctx.fillStyle = "rgba(12, 32, 36, 0.95)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(73, 214, 179, 0.8)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#64f5cf";
+      ctx.font = "800 30px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("STATION STABILIZED!", 500, 228);
+
+      ctx.fillStyle = "#ffd147";
+      ctx.font = "700 13px ui-monospace, Menlo, Consolas, monospace";
+      ctx.fillText(`COMPLETED ALL ${state.maxLevel} LEVELS`, 500, 256);
+
+      const stats = [
+        { label: "FINAL SCORE", val: String(Math.floor(state.score)) },
+        { label: "BEST", val: String(state.bestScore) },
+        { label: "TIME", val: `${state.timer.toFixed(1)}s` },
+      ];
+      stats.forEach((s, idx) => {
+        const sx = cx + 96 + idx * 144;
+        ctx.fillStyle = "#99abb8";
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText(s.label, sx, 308);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 22px ui-monospace, Menlo, Consolas, monospace";
+        ctx.fillText(s.val, sx, 336);
+      });
+
+      drawCanvasButton(UI.retryBtn, "PLAY AGAIN", input.hover === "retry");
     } else if (state.phase === "gameover") {
       roundRect(cx, 172, cw, 298, 14);
       ctx.fillStyle = "rgba(32, 18, 16, 0.95)";
@@ -2354,6 +2490,6 @@
   }
 
   // Boot
-  resetSimulation("title");
+  initGame();
   requestAnimationFrame(loop);
 })();
