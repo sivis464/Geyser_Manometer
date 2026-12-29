@@ -279,6 +279,9 @@
     surgeState: "idle", // "idle" | "warning" | "active"
     surgeTimer: 12,
     surgePower: 0,
+    ambientPhase: "expansion", // "expansion" | "contraction"
+    ambientCycleTimer: 14,
+    ambientTempOffset: 0,
     eruptionTimer: 0,
     purgeCooldown: 0,
     shake: 0,
@@ -787,9 +790,12 @@
     const tremor = Math.sin(state.time * 3.1) * 1.2 + Math.sin(state.time * 7.4) * 0.6;
     const eruptLoss = state.eruptionTimer > 0 ? 18 : 0;
 
+    // Update ambient temperature expansion/contraction cycle
+    updateAmbientCycle(dt);
+
     const dP = heatGeneration + surgeBoost + tremor - naturalLoss - valveLoss - eruptLoss;
     state.pressure = clamp(state.pressure + dP * dt, 0, MAX_PSI);
-    state.temperature = 100 + (state.pressure / MAX_PSI) * 105 + state.heat * 18;
+    state.temperature = 100 + (state.pressure / MAX_PSI) * 105 + state.heat * 18 + state.ambientTempOffset;
     state.timer += dt;
 
     // Update geothermal containment tanks & calculate pressure difference (ΔP)
@@ -885,15 +891,35 @@
     sfx.updateLoops(state.pressure / MAX_PSI, state.valveOpen, state.eruptionTimer > 0, true);
   }
 
+  function updateAmbientCycle(dt) {
+    state.ambientCycleTimer -= dt;
+    if (state.ambientCycleTimer <= 0) {
+      state.ambientPhase = state.ambientPhase === "expansion" ? "contraction" : "expansion";
+      state.ambientCycleTimer = 14;
+      if (state.phase === "playing") {
+        showBanner(
+          state.ambientPhase === "expansion"
+            ? "AMBIENT EXPANSION · +PRESSURE"
+            : "AMBIENT CONTRACTION · −PRESSURE",
+          state.ambientPhase === "expansion" ? "amber" : "teal",
+          2.0
+        );
+      }
+    }
+    const targetOffset = state.ambientPhase === "expansion" ? 18 : -14;
+    state.ambientTempOffset = lerp(state.ambientTempOffset, targetOffset, Math.min(1, dt * 1.4));
+  }
+
   function updateTankPressureSystem(dt) {
     let sumPressure = 0;
     const tempFactor = 0.85 + (state.temperature - 100) / 320;
+    const ambientPressureRate = state.ambientPhase === "expansion" ? 2.4 : -2.0;
 
     for (let i = 0; i < state.tanks.length; i++) {
       const tank = state.tanks[i];
       const flowDelta = state.valveOpen
         ? -15 * dt
-        : (state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) * dt;
+        : ((state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) + ambientPressureRate) * dt;
       tank.level = clamp(tank.level + flowDelta, 0, tank.max);
 
       // Tank pressure scales with fill level, thermal expansion, and slight manifold lag
@@ -2184,11 +2210,12 @@
 
     // Mini kPa & temp readouts below dial
     const kpa = (state.pressure * 6.89476).toFixed(0);
-    const tempC = (100 + (state.pressure / MAX_PSI) * 105).toFixed(0);
+    const tempC = state.temperature.toFixed(0);
+    const phaseTag = state.ambientPhase === "expansion" ? "EXP" : "CON";
     ctx.fillStyle = "#b8c7d1";
-    ctx.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
+    ctx.font = "600 10.5px ui-monospace, Menlo, Consolas, monospace";
     ctx.textAlign = "center";
-    ctx.fillText(`${kpa} kPa   |   ${tempC}°C`, cx, 316);
+    ctx.fillText(`${kpa} kPa | ${tempC}°C | ${phaseTag} ${Math.ceil(state.ambientCycleTimer)}s`, cx, 287);
 
     // Bottom Control Console Panel
     drawPanelFrame(664, 344, 314, 232, "STATION CONTROLS");
