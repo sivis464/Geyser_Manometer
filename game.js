@@ -1247,6 +1247,139 @@
     drawCopperPipe(ventPts, 11);
   }
 
+  // Dedicated 2D Geothermal Basin rendering helpers
+  function drawBasinPlatforms() {
+    const drawRockLedge = (x, y, w, h, topColor, bodyColor) => {
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x + 6, y + 4);
+      ctx.lineTo(x + w - 8, y);
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sun/magma-lit top crust
+      ctx.fillStyle = topColor;
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 6);
+      ctx.lineTo(x + w - 6, y + 2);
+      ctx.lineTo(x + w - 2, y + 8);
+      ctx.lineTo(x + 2, y + 11);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    // Left & right stepped rocky platforms
+    drawRockLedge(30, 174, 68, 30, "#9b876a", "#3d3129");
+    drawRockLedge(94, 186, 44, 20, "#8f7b61", "#312823");
+    drawRockLedge(248, 186, 48, 20, "#8f7b61", "#312823");
+    drawRockLedge(290, 172, 64, 32, "#9b876a", "#3d3129");
+  }
+
+  function drawBasinWaterPools() {
+    const pools = [
+      { x: 36, y: 192, w: 72, h: 11, phase: 0.4 },
+      { x: 266, y: 192, w: 78, h: 11, phase: 2.1 },
+    ];
+
+    for (const pool of pools) {
+      // Glowing geothermal blue-teal pool surface
+      const pg = ctx.createLinearGradient(pool.x, pool.y, pool.x + pool.w, pool.y);
+      pg.addColorStop(0, "rgba(28, 128, 168, 0.92)");
+      pg.addColorStop(0.5, "rgba(56, 204, 232, 0.95)");
+      pg.addColorStop(1, "rgba(24, 112, 152, 0.92)");
+      roundRect(pool.x, pool.y, pool.w, pool.h, 5);
+      ctx.fillStyle = pg;
+      ctx.fill();
+
+      // Shimmering ripple line
+      ctx.strokeStyle = "rgba(205, 248, 255, 0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      const ry = pool.y + 4;
+      for (let rx = pool.x + 4; rx < pool.x + pool.w - 4; rx += 6) {
+        const wy = ry + Math.sin(rx * 0.25 + state.time * 4.2 + pool.phase) * 1.4;
+        if (rx === pool.x + 4) ctx.moveTo(rx, wy);
+        else ctx.lineTo(rx, wy);
+      }
+      ctx.stroke();
+
+      // Animated bubbling water on pool surface
+      for (let i = 0; i < 4; i++) {
+        const cycle = (state.time * (1.2 + state.heat * 0.8) + i * 0.37 + pool.phase) % 1;
+        const bx = pool.x + 12 + (i / 3) * (pool.w - 24) + Math.sin(state.time * 3 + i) * 3;
+        const by = pool.y + 5 - cycle * 9;
+        const br = 1.4 + Math.sin(cycle * Math.PI) * 2.4;
+        ctx.fillStyle = `rgba(215, 250, 255, ${(1 - cycle) * 0.72})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawBasinSteamVents() {
+    const vents = [
+      { x: 64, y: 174, rate: 0.9, phase: 0.2 },
+      { x: 122, y: 185, rate: 1.15, phase: 1.6 },
+      { x: 266, y: 185, rate: 1.0, phase: 2.8 },
+      { x: 322, y: 172, rate: 0.85, phase: 4.1 },
+    ];
+
+    for (const v of vents) {
+      // Mineral-crusted vent cone
+      ctx.fillStyle = "#5b4837";
+      ctx.beginPath();
+      ctx.moveTo(v.x - 9, v.y + 4);
+      ctx.lineTo(v.x - 4, v.y - 5);
+      ctx.lineTo(v.x + 4, v.y - 5);
+      ctx.lineTo(v.x + 9, v.y + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Warm sulfur-orange vent rim
+      ctx.fillStyle = "rgba(255, 168, 72, 0.78)";
+      ctx.fillRect(v.x - 3.5, v.y - 5.5, 7, 2);
+
+      // Animated rising steam clouds
+      for (let i = 0; i < 4; i++) {
+        const life = (state.time * v.rate * (0.45 + state.heat * 0.4) + i * 0.25 + v.phase) % 1;
+        const cx = v.x + Math.sin(life * 5 + v.phase) * 7 + life * 6;
+        const cy = v.y - 8 - life * 48;
+        const r = 3.5 + life * 10;
+        const alpha = (1 - life) * (0.28 + state.heat * 0.2);
+        ctx.fillStyle = `rgba(218, 240, 248, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawBasinMiniGeysers() {
+    const minis = [
+      { x: 86, baseY: 176, phase: 0.5 },
+      { x: 304, baseY: 174, phase: 3.1 },
+    ];
+    for (const g of minis) {
+      const pulse = Math.max(0, Math.sin(state.time * 1.15 + g.phase));
+      if (pulse < 0.15) continue;
+      const h = 14 + pulse * 36;
+      const grad = ctx.createLinearGradient(g.x, g.baseY, g.x, g.baseY - h);
+      grad.addColorStop(0, "rgba(180, 238, 250, 0.55)");
+      grad.addColorStop(1, "rgba(180, 238, 250, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(g.x - 4, g.baseY);
+      ctx.quadraticCurveTo(g.x - 10, g.baseY - h * 0.6, g.x - 14, g.baseY - h);
+      ctx.lineTo(g.x + 14, g.baseY - h);
+      ctx.quadraticCurveTo(g.x + 10, g.baseY - h * 0.6, g.x + 4, g.baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
   function drawGeyserPanel() {
     const px = 22;
     const py = 74;
@@ -1279,6 +1412,12 @@
     ctx.lineTo(px + pw - 8, 204);
     ctx.closePath();
     ctx.fill();
+
+    // 2D Geothermal basin layers: background mini geysers, rocky platforms, steam vents, and bubbling water pools
+    drawBasinMiniGeysers();
+    drawBasinPlatforms();
+    drawBasinSteamVents();
+    drawBasinWaterPools();
 
     // Billowing steam particles rising behind/above collar
     for (const pt of steamParticles) {
