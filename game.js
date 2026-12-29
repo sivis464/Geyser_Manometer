@@ -1024,7 +1024,7 @@
     state.ambientCycleTimer -= dt;
     if (state.ambientCycleTimer <= 0) {
       state.ambientPhase = state.ambientPhase === "expansion" ? "contraction" : "expansion";
-      state.ambientCycleTimer = state.level <= 1 ? 22 : 14;
+      state.ambientCycleTimer = state.level <= 1 ? 22 : state.level === 2 ? 11 : 10;
       if (state.phase === "playing") {
         showBanner(
           state.ambientPhase === "expansion"
@@ -1049,8 +1049,9 @@
 
     for (let i = 0; i < activeCount; i++) {
       const tank = state.tanks[i];
-      const flowDelta = state.valveOpen
-        ? -15 * dt
+      const indieVent = (i === 0 && input.keys.has("KeyQ")) || (i === 1 && input.keys.has("KeyD"));
+      const flowDelta = state.valveOpen || indieVent
+        ? -(indieVent ? 20 : 15) * dt
         : ((state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) + ambientPressureRate) * dt;
       tank.level = clamp(tank.level + flowDelta, 0, tank.max);
 
@@ -1059,8 +1060,8 @@
       tank.pressure = clamp(lerp(tank.pressure || targetTankPsi, targetTankPsi, Math.min(1, dt * 3.5)), 0, MAX_PSI);
       sumPressure += tank.pressure;
 
-      // Individual safety limit per tank (generous on Level 1 Calm Basin)
-      const safetyLimit = state.level <= 1 ? 96 : SAFE_MAX_PSI + i * 4;
+      // Individual safety limit per tank (generous on Level 1, tighter on Level 2 Split Basin)
+      const safetyLimit = state.level <= 1 ? 96 : state.level === 2 ? 84 + i * 4 : SAFE_MAX_PSI + i * 4;
       tank.safetyLimit = safetyLimit;
 
       // Safe pressure limit classification & individual tank shaking
@@ -2558,11 +2559,12 @@
       ctx.arc(tx + 10, ty + th / 2, 3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tank ID & PSI readout
+      // Tank ID & PSI readout (plus independent vent key hint on Level 2+)
       ctx.fillStyle = "#f4f7fb";
       ctx.font = "700 9.5px ui-monospace, Menlo, Consolas, monospace";
       ctx.textAlign = "right";
-      ctx.fillText(`${tank.id} ${Math.round(tank.pressure)}`, tx + tw - 6, ty + 16.5);
+      const ventHint = activeCount >= 2 && i === 0 ? "[Q] " : activeCount >= 2 && i === 1 ? "[D] " : "";
+      ctx.fillText(`${ventHint}${tank.id} ${Math.round(tank.pressure)}`, tx + tw - 6, ty + 16.5);
 
       // Steam leakage puffs when warning or critical
       if (isWarn || isCrit) {
