@@ -1050,9 +1050,12 @@
     for (let i = 0; i < activeCount; i++) {
       const tank = state.tanks[i];
       const indieVent = (i === 0 && input.keys.has("KeyQ")) || (i === 1 && input.keys.has("KeyD"));
+      // Alternating tank pressure spikes during Level 2+ active magma surges
+      const altTargetIdx = Math.floor(state.time / 2.2) % activeCount;
+      const spikeBoost = state.level >= 2 && state.surgeState === "active" && i === altTargetIdx ? 6.5 : 0;
       const flowDelta = state.valveOpen || indieVent
         ? -(indieVent ? 20 : 15) * dt
-        : ((state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) + ambientPressureRate) * dt;
+        : ((state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) + ambientPressureRate + spikeBoost) * dt;
       tank.level = clamp(tank.level + flowDelta, 0, tank.max);
 
       // Tank pressure scales with fill level, thermal expansion, and slight manifold lag
