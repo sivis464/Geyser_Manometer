@@ -20,6 +20,7 @@
       <nav class="main-nav" aria-label="Primary Navigation">
         <button id="btn-mode-game" class="nav-btn active" type="button">Shift Game</button>
         <button id="btn-mode-lab" class="nav-btn" type="button">Lab Sandbox</button>
+        <button id="btn-guide" class="nav-btn nav-util" type="button">Guide</button>
         <button id="btn-audio" class="nav-btn nav-util" type="button" aria-pressed="true" title="Toggle Audio (M)">
           <span id="audio-label">SFX On</span>
         </button>
@@ -77,6 +78,46 @@
       </div>
       <div class="mouse-tip">Drag the Heat Lever or hold the Brass Valve wheel directly on the console.</div>
     </footer>
+  </div>
+
+  <!-- Beginner Tutorial Modal (shown before gameplay or via Guide button) -->
+  <div id="tutorial-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+    <div class="tutorial-card">
+      <div class="tutorial-head">
+        <h2 id="tutorial-title">Geothermal Station Tutorial</h2>
+        <p>Quick briefing before you take control of the geyser console.</p>
+      </div>
+
+      <div class="tutorial-grid">
+        <div class="tut-item tut-blue">
+          <h3>1. Manometer Operation</h3>
+          <p>The U-tube liquid rises as chamber pressure builds. Keep the right column inside the glowing green target band.</p>
+        </div>
+        <div class="tut-item tut-orange">
+          <h3>2. Steam Venting</h3>
+          <p>Hold the red Relief Valve wheel or <kbd>Space</kbd> to bleed steam and protect linked tanks (<strong>T1–T3</strong>) from overpressure.</p>
+        </div>
+        <div class="tut-item tut-yellow">
+          <h3>3. Pressure Equalization</h3>
+          <p>Balance chamber and tank pressure until <strong>|ΔP| ≤ 4.0 PSI</strong> inside safe limits to trigger <strong>EQUALIZED ✓</strong> bonus points.</p>
+        </div>
+        <div class="tut-item tut-blue">
+          <h3>4. Temperature Cycles</h3>
+          <p>Ambient temperature alternates between <strong>EXP</strong> (expansion, pressure rises) and <strong>CON</strong> (contraction, pressure drops) every 14s.</p>
+        </div>
+      </div>
+
+      <div class="tutorial-controls">
+        <span><kbd>W</kbd>/<kbd>↑</kbd> <kbd>S</kbd>/<kbd>↓</kbd> or <strong>Drag Lever</strong>: Heat</span>
+        <span><kbd>Space</kbd> or <strong>Hold Valve</strong>: Vent Steam</span>
+        <span><kbd>E</kbd>: Purge / Erupt</span>
+        <span><kbd>P</kbd>: Pause · <kbd>R</kbd>: Reset</span>
+      </div>
+
+      <div class="tutorial-actions">
+        <button id="btn-tutorial-close" class="nav-btn active" type="button">Got It — Launch Console</button>
+      </div>
+    </div>
   </div>
 
   <script src="game.js"></script>

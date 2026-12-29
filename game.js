@@ -19,6 +19,9 @@
   const btnAudio = document.getElementById("btn-audio");
   const audioLabel = document.getElementById("audio-label");
   const btnReset = document.getElementById("btn-reset");
+  const btnGuide = document.getElementById("btn-guide");
+  const tutorialModal = document.getElementById("tutorial-modal");
+  const btnTutorialClose = document.getElementById("btn-tutorial-close");
   const hudLevel = document.getElementById("hud-level");
   const hudLevelBar = document.getElementById("hud-level-bar");
   const hudLevelStatus = document.getElementById("hud-level-status");
@@ -710,6 +713,18 @@
       showBanner("SHIFT 1 · STATION RESET", "teal", 2.0);
     }
   });
+
+  if (btnGuide && tutorialModal) {
+    btnGuide.addEventListener("click", () => {
+      tutorialModal.classList.remove("hidden");
+    });
+  }
+  if (btnTutorialClose && tutorialModal) {
+    btnTutorialClose.addEventListener("click", () => {
+      sfx.init();
+      tutorialModal.classList.add("hidden");
+    });
+  }
 
   // Simulation update loop
   function update(dt) {
