@@ -408,7 +408,8 @@
     state.surveyProgress = 0;
     state.targetCenter = 56;
     state.targetNextCenter = 56;
-    state.targetHalfWidth = 11;
+    state.targetHalfWidth = 14;
+    state.ambientCycleTimer = 22;
     state.targetShiftTimer = 7.5;
     state.surgeState = "idle";
     state.surgeTimer = 11;
@@ -975,11 +976,18 @@
     sfx.updateLoops(state.pressure / MAX_PSI, state.valveOpen, state.eruptionTimer > 0, true);
   }
 
+  function getActiveTankCount() {
+    if (state.mode === "lab") return state.tanks.length;
+    if (state.level <= 1) return 1;
+    if (state.level <= 3) return 2;
+    return state.tanks.length;
+  }
+
   function updateAmbientCycle(dt) {
     state.ambientCycleTimer -= dt;
     if (state.ambientCycleTimer <= 0) {
       state.ambientPhase = state.ambientPhase === "expansion" ? "contraction" : "expansion";
-      state.ambientCycleTimer = 14;
+      state.ambientCycleTimer = state.level <= 1 ? 22 : 14;
       if (state.phase === "playing") {
         showBanner(
           state.ambientPhase === "expansion"
@@ -990,16 +998,19 @@
         );
       }
     }
-    const targetOffset = state.ambientPhase === "expansion" ? 18 : -14;
-    state.ambientTempOffset = lerp(state.ambientTempOffset, targetOffset, Math.min(1, dt * 1.4));
+    const targetOffset = state.ambientPhase === "expansion" ? (state.level <= 1 ? 12 : 18) : (state.level <= 1 ? -10 : -14);
+    state.ambientTempOffset = lerp(state.ambientTempOffset, targetOffset, Math.min(1, dt * 1.1));
   }
 
   function updateTankPressureSystem(dt) {
     let sumPressure = 0;
+    const activeCount = getActiveTankCount();
     const tempFactor = 0.85 + (state.temperature - 100) / 320;
-    const ambientPressureRate = state.ambientPhase === "expansion" ? 2.4 : -2.0;
+    const ambientPressureRate = state.ambientPhase === "expansion"
+      ? (state.level <= 1 ? 1.4 : 2.4)
+      : (state.level <= 1 ? -1.2 : -2.0);
 
-    for (let i = 0; i < state.tanks.length; i++) {
+    for (let i = 0; i < activeCount; i++) {
       const tank = state.tanks[i];
       const flowDelta = state.valveOpen
         ? -15 * dt
@@ -1011,8 +1022,8 @@
       tank.pressure = clamp(lerp(tank.pressure || targetTankPsi, targetTankPsi, Math.min(1, dt * 3.5)), 0, MAX_PSI);
       sumPressure += tank.pressure;
 
-      // Individual safety limit per tank (staggered for visual variety)
-      const safetyLimit = SAFE_MAX_PSI + i * 4;
+      // Individual safety limit per tank (generous on Level 1 Calm Basin)
+      const safetyLimit = state.level <= 1 ? 96 : SAFE_MAX_PSI + i * 4;
       tank.safetyLimit = safetyLimit;
 
       // Safe pressure limit classification & individual tank shaking
@@ -1038,7 +1049,7 @@
       }
     }
 
-    const avgTankPsi = sumPressure / state.tanks.length;
+    const avgTankPsi = sumPressure / activeCount;
     state.pressureDiff = state.pressure - avgTankPsi;
     state.pressureSafe = state.pressure >= SAFE_MIN_PSI && state.pressure <= SAFE_MAX_PSI;
 
@@ -2451,13 +2462,15 @@
   }
 
   function drawLinkedTanks() {
-    const startX = 678;
+    const activeCount = getActiveTankCount();
     const y = 294;
     const gap = 10;
-    const tw = 88;
+    const tw = activeCount === 1 ? 180 : 88;
     const th = 26;
+    const totalW = activeCount * tw + (activeCount - 1) * gap;
+    const startX = 821 - totalW / 2;
 
-    for (let i = 0; i < state.tanks.length; i++) {
+    for (let i = 0; i < activeCount; i++) {
       const tank = state.tanks[i];
       const shakeX = tank.shake ? (Math.random() - 0.5) * tank.shake * 2 : 0;
       const shakeY = tank.shake ? (Math.random() - 0.5) * tank.shake * 1.5 : 0;
@@ -2470,7 +2483,7 @@
       const fillCol = isCrit ? "#ff5b45" : isWarn ? "#ff9b30" : "#2eb8ff";
 
       // Linking manifold pipe between tanks
-      if (i < state.tanks.length - 1) {
+      if (i < activeCount - 1) {
         ctx.fillStyle = "#8a5a33";
         ctx.fillRect(tx + tw, ty + th / 2 - 2, gap, 4);
       }
