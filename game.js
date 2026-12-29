@@ -7,6 +7,8 @@
   const WIDTH = 1000;
   const HEIGHT = 600;
   const MAX_PSI = 120;
+  const SAFE_MIN_PSI = 20;
+  const SAFE_MAX_PSI = 88;
   const CRITICAL_PSI = 106;
   const STORAGE_KEY = "geyser_manometer_best_v1";
 
@@ -240,12 +242,14 @@
     time: 0,
     timer: 0, // Active shift elapsed timer (seconds)
     pressure: 44, // PSI (0..120)
+    pressureDiff: 0, // ΔP between geyser chamber and tank manifold (PSI)
+    pressureSafe: true,
     pressureVel: 0,
     temperature: 145, // °C (computed from pressure & heat)
     tanks: [
-      { id: "T1", level: 35, max: 100, status: "normal" },
-      { id: "T2", level: 25, max: 100, status: "normal" },
-      { id: "T3", level: 20, max: 100, status: "normal" },
+      { id: "T1", level: 35, max: 100, pressure: 42, status: "safe" },
+      { id: "T2", level: 25, max: 100, pressure: 38, status: "safe" },
+      { id: "T3", level: 20, max: 100, pressure: 34, status: "safe" },
     ],
     displayPsi: 44, // damped spring value for U-tube slosh
     displayPsiVel: 0,
@@ -785,15 +789,8 @@
     state.temperature = 100 + (state.pressure / MAX_PSI) * 105 + state.heat * 18;
     state.timer += dt;
 
-    // Update geothermal containment tanks based on current pressure & valve venting
-    for (let i = 0; i < state.tanks.length; i++) {
-      const tank = state.tanks[i];
-      const delta = state.valveOpen
-        ? -14 * dt
-        : (state.pressure / MAX_PSI - 0.35) * (5 + i * 1.4) * dt;
-      tank.level = clamp(tank.level + delta, 0, tank.max);
-      tank.status = tank.level >= 88 ? "critical" : tank.level >= 65 ? "high" : "normal";
-    }
+    // Update geothermal containment tanks & calculate pressure difference (ΔP)
+    updateTankPressureSystem(dt);
 
     // Damped spring physics for U-tube mercury & analog needle
     updateSprings(dt);
@@ -883,6 +880,39 @@
 
     updateParticles(dt, state.pressure / MAX_PSI);
     sfx.updateLoops(state.pressure / MAX_PSI, state.valveOpen, state.eruptionTimer > 0, true);
+  }
+
+  function updateTankPressureSystem(dt) {
+    let sumPressure = 0;
+    const tempFactor = 0.85 + (state.temperature - 100) / 320;
+
+    for (let i = 0; i < state.tanks.length; i++) {
+      const tank = state.tanks[i];
+      const flowDelta = state.valveOpen
+        ? -15 * dt
+        : (state.pressure / MAX_PSI - 0.34) * (5.2 + i * 1.3) * dt;
+      tank.level = clamp(tank.level + flowDelta, 0, tank.max);
+
+      // Tank pressure scales with fill level, thermal expansion, and slight manifold lag
+      const targetTankPsi = (tank.level / tank.max) * MAX_PSI * tempFactor * (0.94 + i * 0.03);
+      tank.pressure = clamp(lerp(tank.pressure || targetTankPsi, targetTankPsi, Math.min(1, dt * 3.5)), 0, MAX_PSI);
+      sumPressure += tank.pressure;
+
+      // Safe pressure limit classification
+      if (tank.pressure >= CRITICAL_PSI) {
+        tank.status = "critical";
+      } else if (tank.pressure > SAFE_MAX_PSI) {
+        tank.status = "warning";
+      } else if (tank.pressure < SAFE_MIN_PSI) {
+        tank.status = "low";
+      } else {
+        tank.status = "safe";
+      }
+    }
+
+    const avgTankPsi = sumPressure / state.tanks.length;
+    state.pressureDiff = state.pressure - avgTankPsi;
+    state.pressureSafe = state.pressure >= SAFE_MIN_PSI && state.pressure <= SAFE_MAX_PSI;
   }
 
   function updateSprings(dt) {
@@ -1981,7 +2011,8 @@
     ctx.font = "600 10px ui-monospace, Menlo, Consolas, monospace";
     ctx.textAlign = "center";
     const diffCm = ((state.displayPsi / MAX_PSI) * 184).toFixed(1);
-    ctx.fillText(`Δh COLUMN: ${diffCm} cmHg`, midX, 558);
+    const deltaSign = state.pressureDiff >= 0 ? "+" : "";
+    ctx.fillText(`Δh ${diffCm} cmHg  ·  ΔP ${deltaSign}${state.pressureDiff.toFixed(1)} PSI`, midX, 558);
   }
 
   function drawDialAndControlsPanel() {
