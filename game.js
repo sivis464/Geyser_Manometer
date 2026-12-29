@@ -901,15 +901,30 @@
       tank.pressure = clamp(lerp(tank.pressure || targetTankPsi, targetTankPsi, Math.min(1, dt * 3.5)), 0, MAX_PSI);
       sumPressure += tank.pressure;
 
-      // Safe pressure limit classification
+      // Individual safety limit per tank (staggered for visual variety)
+      const safetyLimit = SAFE_MAX_PSI + i * 4;
+      tank.safetyLimit = safetyLimit;
+
+      // Safe pressure limit classification & individual tank shaking
       if (tank.pressure >= CRITICAL_PSI) {
         tank.status = "critical";
-      } else if (tank.pressure > SAFE_MAX_PSI) {
+        tank.shake = 2.6;
+        if (state.mode === "game" && state.phase === "playing") {
+          state.integrity -= dt * 5.5;
+          if (state.integrity <= 0) {
+            loseGame();
+            return;
+          }
+        }
+      } else if (tank.pressure > safetyLimit) {
         tank.status = "warning";
+        tank.shake = 1.1;
       } else if (tank.pressure < SAFE_MIN_PSI) {
         tank.status = "low";
+        tank.shake = 0;
       } else {
         tank.status = "safe";
+        tank.shake = 0;
       }
     }
 
@@ -2324,6 +2339,88 @@
     ctx.fillText(btnText, eb.x + eb.w / 2, eb.y + 22);
   }
 
+  function drawLinkedTanks() {
+    const startX = 678;
+    const y = 294;
+    const gap = 10;
+    const tw = 88;
+    const th = 26;
+
+    for (let i = 0; i < state.tanks.length; i++) {
+      const tank = state.tanks[i];
+      const shakeX = tank.shake ? (Math.random() - 0.5) * tank.shake * 2 : 0;
+      const shakeY = tank.shake ? (Math.random() - 0.5) * tank.shake * 1.5 : 0;
+      const tx = startX + i * (tw + gap) + shakeX;
+      const ty = y + shakeY;
+
+      const isCrit = tank.status === "critical";
+      const isWarn = tank.status === "warning";
+      const borderCol = isCrit ? "#ff5b45" : isWarn ? "#ffb838" : "rgba(46, 184, 255, 0.45)";
+      const fillCol = isCrit ? "#ff5b45" : isWarn ? "#ff9b30" : "#2eb8ff";
+
+      // Linking manifold pipe between tanks
+      if (i < state.tanks.length - 1) {
+        ctx.fillStyle = "#8a5a33";
+        ctx.fillRect(tx + tw, ty + th / 2 - 2, gap, 4);
+      }
+
+      // Tank body
+      roundRect(tx, ty, tw, th, 6);
+      ctx.fillStyle = "#0b1118";
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = isCrit ? 1.8 : 1.2;
+      ctx.stroke();
+
+      // Liquid/pressure fill inside tank
+      const frac = clamp(tank.pressure / MAX_PSI, 0, 1);
+      if (frac > 0.02) {
+        roundRect(tx + 2, ty + 2, (tw - 4) * frac, th - 4, 4);
+        ctx.fillStyle = fillCol;
+        ctx.globalAlpha = 0.65;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Safety limit tick line
+      const limitX = tx + 2 + (tw - 4) * clamp((tank.safetyLimit || SAFE_MAX_PSI) / MAX_PSI, 0, 1);
+      ctx.strokeStyle = "rgba(255, 209, 71, 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(limitX, ty + 2);
+      ctx.lineTo(limitX, ty + th - 2);
+      ctx.stroke();
+
+      // Warning indicator LED lamp
+      ctx.fillStyle = isCrit ? "#ff4733" : isWarn ? "#ffd147" : "#45e0b8";
+      ctx.beginPath();
+      ctx.arc(tx + 10, ty + th / 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tank ID & PSI readout
+      ctx.fillStyle = "#f4f7fb";
+      ctx.font = "700 9.5px ui-monospace, Menlo, Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`${tank.id} ${Math.round(tank.pressure)}`, tx + tw - 6, ty + 16.5);
+
+      // Steam leakage puffs when warning or critical
+      if (isWarn || isCrit) {
+        const puffCount = isCrit ? 3 : 1;
+        for (let p = 0; p < puffCount; p++) {
+          const life = (state.time * (isCrit ? 2.4 : 1.4) + p * 0.35 + i * 0.7) % 1;
+          const px = tx + tw / 2 + (p - 1) * 14 + Math.sin(life * 6 + i) * 4;
+          const py = ty - 2 - life * (isCrit ? 24 : 14);
+          ctx.fillStyle = isCrit
+            ? `rgba(255, 210, 195, ${(1 - life) * 0.75})`
+            : `rgba(220, 240, 250, ${(1 - life) * 0.5})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.5 + life * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
   function drawBanner() {
     if (state.bannerTimer <= 0 || !state.bannerText) return;
     const alpha = Math.min(1, state.bannerTimer * 2);
@@ -2512,6 +2609,7 @@
     drawGeyserPanel();
     drawManometerPanel();
     drawDialAndControlsPanel();
+    drawLinkedTanks();
     drawBanner();
     drawOverlay();
 
