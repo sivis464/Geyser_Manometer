@@ -12,6 +12,7 @@
   const CRITICAL_PSI = 106;
   const EQUALIZE_THRESHOLD_PSI = 4.0;
   const STORAGE_KEY = "geyser_manometer_best_v1";
+  const UNLOCK_KEY = "geyser_manometer_unlocked_v1";
 
   // External toolbar elements
   const btnModeGame = document.getElementById("btn-mode-game");
@@ -285,6 +286,7 @@
     inZoneTime: 0,
     shift: 1,
     level: 1,
+    unlockedLevel: loadUnlockedLevel(),
     maxLevel: 5,
     surveyProgress: 0, // 0..100 per shift
     targetCenter: 58,
@@ -373,6 +375,32 @@
     } catch {
       // Ignore storage errors
     }
+  }
+
+  function loadUnlockedLevel() {
+    try {
+      const saved = parseInt(localStorage.getItem(UNLOCK_KEY), 10);
+      return Number.isFinite(saved) ? clamp(saved, 1, 5) : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  function saveUnlockedLevel(lvl) {
+    try {
+      localStorage.setItem(UNLOCK_KEY, String(clamp(lvl, 1, 5)));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function syncLevelSelectLocks() {
+    levelSelectButtons.forEach((btn) => {
+      const lvl = parseInt(btn.getAttribute("data-level"), 10) || 1;
+      const locked = lvl > state.unlockedLevel;
+      btn.disabled = locked;
+      btn.classList.toggle("locked", locked);
+    });
   }
 
   function showBanner(text, tone = "teal", duration = 2.4) {
@@ -764,7 +792,10 @@
     });
   }
   if (btnMenuLevels) {
-    btnMenuLevels.addEventListener("click", () => showMenuSubview("levels"));
+    btnMenuLevels.addEventListener("click", () => {
+      syncLevelSelectLocks();
+      showMenuSubview("levels");
+    });
   }
   if (btnMenuInstructions && tutorialModal) {
     btnMenuInstructions.addEventListener("click", () => {
@@ -782,8 +813,9 @@
   }
   levelSelectButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
-      sfx.init();
       const lvl = clamp(parseInt(btn.getAttribute("data-level"), 10) || 1, 1, state.maxLevel);
+      if (lvl > state.unlockedLevel) return;
+      sfx.init();
       mainMenu?.classList.add("hidden");
       state.mode = "game";
       btnModeGame.classList.add("active");
@@ -935,7 +967,12 @@
         state.surveyProgress = 0;
         state.shift += 1;
         state.level = state.shift;
-        state.score += 180 * state.shift;
+        if (state.level > state.unlockedLevel) {
+          state.unlockedLevel = state.level;
+          saveUnlockedLevel(state.unlockedLevel);
+          syncLevelSelectLocks();
+        }
+        state.score += 200 * state.shift;
         if (state.score > state.bestScore) {
           state.bestScore = Math.floor(state.score);
         }
@@ -943,7 +980,7 @@
         state.targetHalfWidth = Math.max(6.5, 11.5 - (state.shift - 1) * 0.8);
         state.integrity = Math.min(100, state.integrity + 18);
         sfx.playShiftUp();
-        showBanner(`LEVEL ${state.level} · TOLERANCE ±${state.targetHalfWidth.toFixed(0)} PSI`, "teal", 2.6);
+        showBanner(`LEVEL ${state.level} UNLOCKED · +${200 * state.shift} PTS`, "teal", 2.8);
       }
 
       // Critical overpressure damage
@@ -2753,13 +2790,17 @@
         ? "SANDBOX TELEMETRY"
         : state.phase === "gameover"
           ? "CASING BLOWOUT"
-          : state.phase === "paused"
-            ? "PAUSED"
-            : state.critical
-              ? "OVERPRESSURE!"
-              : state.inZone
-                ? "IN TARGET SYNC"
-                : "CALIBRATING...";
+          : state.phase === "win"
+            ? "ALL LEVELS COMPLETE!"
+            : state.phase === "paused"
+              ? "PAUSED"
+              : state.critical
+                ? "WARNING: HOLD [SPACE] TO VENT STEAM!"
+                : state.inZone
+                  ? "GREAT! HOLD STEADY TO COMPLETE LEVEL"
+                  : state.level === 1
+                    ? "GOAL: KEEP COLUMN IN GREEN BAND → UNLOCK LVL 2"
+                    : `GOAL: BALANCE ${getActiveTankCount()} TANKS & HOLD SYNC`;
     }
     if (hudModeTag) {
       hudModeTag.textContent = state.mode === "lab" ? "SANDBOX" : "SHIFT";
@@ -2778,6 +2819,7 @@
   }
 
   // Boot
+  syncLevelSelectLocks();
   initGame();
   requestAnimationFrame(loop);
 })();

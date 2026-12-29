@@ -663,6 +663,21 @@ kbd {
   color: var(--text-muted);
 }
 
+.lvl-btn.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.lvl-btn.locked::after {
+  content: "LOCKED";
+  margin-top: 3px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--orange-bright);
+}
+
 .credits-box {
   padding: 14px;
   margin-bottom: 12px;
