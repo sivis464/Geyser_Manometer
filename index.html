@@ -18,6 +18,7 @@
       </div>
 
       <nav class="main-nav" aria-label="Primary Navigation">
+        <button id="btn-menu" class="nav-btn nav-util" type="button">Menu</button>
         <button id="btn-mode-game" class="nav-btn active" type="button">Shift Game</button>
         <button id="btn-mode-lab" class="nav-btn" type="button">Lab Sandbox</button>
         <button id="btn-guide" class="nav-btn nav-util" type="button">Guide</button>
@@ -80,8 +81,47 @@
     </footer>
   </div>
 
-  <!-- Beginner Tutorial Modal (shown before gameplay or via Guide button) -->
-  <div id="tutorial-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+  <!-- Animated Main Menu Overlay -->
+  <div id="main-menu" class="modal-backdrop menu-backdrop" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <div class="geo-embers" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="menu-card">
+      <div class="menu-eyebrow">GEOTHERMAL PRESSURE STATION</div>
+      <h2 id="menu-title">Geyser Manometer</h2>
+      <p class="menu-tagline">Balance underground steam, stabilize linked tanks, and keep the U-tube manometer equalized.</p>
+
+      <div id="menu-home-view" class="menu-actions">
+        <button id="btn-menu-play" class="menu-btn menu-btn-primary" type="button">Play</button>
+        <button id="btn-menu-levels" class="menu-btn" type="button">Level Selection</button>
+        <button id="btn-menu-instructions" class="menu-btn" type="button">Instructions</button>
+        <button id="btn-menu-credits" class="menu-btn" type="button">Credits</button>
+      </div>
+
+      <div id="menu-levels-view" class="menu-subview hidden">
+        <div class="level-select-grid">
+          <button class="lvl-btn" data-level="1" type="button"><strong>01</strong><span>Basin Startup</span></button>
+          <button class="lvl-btn" data-level="2" type="button"><strong>02</strong><span>Steam Surge</span></button>
+          <button class="lvl-btn" data-level="3" type="button"><strong>03</strong><span>Twin Manifold</span></button>
+          <button class="lvl-btn" data-level="4" type="button"><strong>04</strong><span>Thermal Cycle</span></button>
+          <button class="lvl-btn" data-level="5" type="button"><strong>05</strong><span>Core Overdrive</span></button>
+        </div>
+        <button id="btn-levels-back" class="menu-btn menu-back" type="button">Back to Menu</button>
+      </div>
+
+      <div id="menu-credits-view" class="menu-subview hidden">
+        <div class="credits-box">
+          <p><strong>Geyser Manometer</strong> — Geothermal Pressure Simulation</p>
+          <p>Built with HTML5 Canvas 2D, CSS3 &amp; Vanilla JavaScript</p>
+          <p>Audio: Procedural Web Audio API Synthesizer</p>
+        </div>
+        <button id="btn-credits-back" class="menu-btn menu-back" type="button">Back to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Beginner Tutorial Modal (opened via Instructions or Guide button) -->
+  <div id="tutorial-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
     <div class="tutorial-card">
       <div class="tutorial-head">
         <h2 id="tutorial-title">Geothermal Station Tutorial</h2>

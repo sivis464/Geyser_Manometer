@@ -22,6 +22,18 @@
   const btnGuide = document.getElementById("btn-guide");
   const tutorialModal = document.getElementById("tutorial-modal");
   const btnTutorialClose = document.getElementById("btn-tutorial-close");
+  const btnMenu = document.getElementById("btn-menu");
+  const mainMenu = document.getElementById("main-menu");
+  const menuHomeView = document.getElementById("menu-home-view");
+  const menuLevelsView = document.getElementById("menu-levels-view");
+  const menuCreditsView = document.getElementById("menu-credits-view");
+  const btnMenuPlay = document.getElementById("btn-menu-play");
+  const btnMenuLevels = document.getElementById("btn-menu-levels");
+  const btnMenuInstructions = document.getElementById("btn-menu-instructions");
+  const btnMenuCredits = document.getElementById("btn-menu-credits");
+  const btnLevelsBack = document.getElementById("btn-levels-back");
+  const btnCreditsBack = document.getElementById("btn-credits-back");
+  const levelSelectButtons = document.querySelectorAll(".lvl-btn");
   const hudLevel = document.getElementById("hud-level");
   const hudLevelBar = document.getElementById("hud-level-bar");
   const hudLevelStatus = document.getElementById("hud-level-status");
@@ -725,6 +737,63 @@
       tutorialModal.classList.add("hidden");
     });
   }
+
+  // Main menu navigation helpers
+  function showMenuSubview(view) {
+    if (!menuHomeView || !menuLevelsView || !menuCreditsView) return;
+    menuHomeView.classList.toggle("hidden", view !== "home");
+    menuLevelsView.classList.toggle("hidden", view !== "levels");
+    menuCreditsView.classList.toggle("hidden", view !== "credits");
+  }
+
+  if (btnMenu && mainMenu) {
+    btnMenu.addEventListener("click", () => {
+      showMenuSubview("home");
+      mainMenu.classList.remove("hidden");
+      if (state.phase === "playing") togglePause();
+    });
+  }
+  if (btnMenuPlay && mainMenu) {
+    btnMenuPlay.addEventListener("click", () => {
+      sfx.init();
+      mainMenu.classList.add("hidden");
+      setMode("game");
+      resetSimulation("playing");
+      showBanner("LEVEL 1 · HOLD TARGET ZONE", "teal", 2.4);
+    });
+  }
+  if (btnMenuLevels) {
+    btnMenuLevels.addEventListener("click", () => showMenuSubview("levels"));
+  }
+  if (btnMenuInstructions && tutorialModal) {
+    btnMenuInstructions.addEventListener("click", () => {
+      tutorialModal.classList.remove("hidden");
+    });
+  }
+  if (btnMenuCredits) {
+    btnMenuCredits.addEventListener("click", () => showMenuSubview("credits"));
+  }
+  if (btnLevelsBack) {
+    btnLevelsBack.addEventListener("click", () => showMenuSubview("home"));
+  }
+  if (btnCreditsBack) {
+    btnCreditsBack.addEventListener("click", () => showMenuSubview("home"));
+  }
+  levelSelectButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.init();
+      const lvl = clamp(parseInt(btn.getAttribute("data-level"), 10) || 1, 1, state.maxLevel);
+      mainMenu?.classList.add("hidden");
+      state.mode = "game";
+      btnModeGame.classList.add("active");
+      btnModeLab.classList.remove("active");
+      resetSimulation("playing");
+      state.shift = lvl;
+      state.level = lvl;
+      state.targetHalfWidth = Math.max(6.5, 11.5 - (lvl - 1) * 0.8);
+      showBanner(`LEVEL ${lvl} · TOLERANCE ±${state.targetHalfWidth.toFixed(0)} PSI`, "teal", 2.4);
+    });
+  });
 
   // Simulation update loop
   function update(dt) {
