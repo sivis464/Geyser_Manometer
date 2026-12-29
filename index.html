@@ -10,42 +10,72 @@
   <div class="app-shell">
     <header class="top-bar">
       <div class="brand">
-        <span class="brand-badge" aria-hidden="true"></span>
-        <div>
+        <div class="brand-badge" aria-hidden="true"></div>
+        <div class="brand-text">
           <h1>Geyser Manometer</h1>
-          <p class="subtitle">Geothermal Pressure Station · 1000×600 Instrument Canvas</p>
+          <p class="subtitle">Geothermal Pressure Station · Thermal Ops Console</p>
         </div>
       </div>
 
-      <div class="toolbar">
-        <div class="mode-switch" role="group" aria-label="Operating Mode">
-          <button id="btn-mode-game" class="seg-btn active" type="button">Shift Game</button>
-          <button id="btn-mode-lab" class="seg-btn" type="button">Lab Sandbox</button>
-        </div>
-        <button id="btn-audio" class="icon-btn" type="button" aria-pressed="true" title="Toggle Audio (M)">
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <button id="btn-mode-game" class="nav-btn active" type="button">Shift Game</button>
+        <button id="btn-mode-lab" class="nav-btn" type="button">Lab Sandbox</button>
+        <button id="btn-audio" class="nav-btn nav-util" type="button" aria-pressed="true" title="Toggle Audio (M)">
           <span id="audio-label">SFX On</span>
         </button>
-        <button id="btn-reset" class="icon-btn" type="button" title="Reset Station (R)">
+        <button id="btn-reset" class="nav-btn nav-util" type="button" title="Reset Station (R)">
           Reset
         </button>
-      </div>
+      </nav>
     </header>
+
+    <section class="status-ribbon" aria-label="Level and Mission Indicator">
+      <div class="level-badge">
+        <span class="level-label">LEVEL</span>
+        <span id="hud-level" class="level-value">01</span>
+      </div>
+
+      <div class="level-track-wrap">
+        <div class="level-track-head">
+          <span class="track-title">SURVEY CALIBRATION</span>
+          <span id="hud-level-status" class="track-status">SHIFT ACTIVE</span>
+        </div>
+        <div class="level-track">
+          <div id="hud-level-bar" class="level-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="telemetry-chips">
+        <div class="t-chip chip-blue">
+          <span class="chip-k">STEAM</span>
+          <span id="hud-mode-tag" class="chip-v">SHIFT</span>
+        </div>
+        <div class="t-chip chip-orange">
+          <span class="chip-k">CANVAS</span>
+          <span class="chip-v">1000×600</span>
+        </div>
+      </div>
+    </section>
 
     <main class="stage-frame">
       <div class="canvas-bezel">
+        <div class="corner-accent corner-tl" aria-hidden="true"></div>
+        <div class="corner-accent corner-tr" aria-hidden="true"></div>
+        <div class="corner-accent corner-bl" aria-hidden="true"></div>
+        <div class="corner-accent corner-br" aria-hidden="true"></div>
         <canvas id="gameCanvas" width="1000" height="600" aria-label="Geyser Manometer interactive simulation canvas"></canvas>
       </div>
     </main>
 
     <footer class="control-strip">
       <div class="hint-group">
-        <span class="key-pill"><kbd>W</kbd> / <kbd>↑</kbd> Raise Heat</span>
-        <span class="key-pill"><kbd>S</kbd> / <kbd>↓</kbd> Lower Heat</span>
-        <span class="key-pill"><kbd>Space</kbd> Hold Relief Valve</span>
-        <span class="key-pill"><kbd>E</kbd> Trigger Eruption</span>
+        <span class="key-pill"><kbd>W</kbd> / <kbd>↑</kbd> Heat +</span>
+        <span class="key-pill"><kbd>S</kbd> / <kbd>↓</kbd> Heat −</span>
+        <span class="key-pill"><kbd>Space</kbd> Relief Valve</span>
+        <span class="key-pill"><kbd>E</kbd> Erupt / Purge</span>
         <span class="key-pill"><kbd>P</kbd> Pause</span>
       </div>
-      <div class="mouse-tip">Tip: Click &amp; drag directly on the Heat lever or hold the Brass Valve wheel inside the canvas.</div>
+      <div class="mouse-tip">Drag the Heat Lever or hold the Brass Valve wheel directly on the console.</div>
     </footer>
   </div>
 

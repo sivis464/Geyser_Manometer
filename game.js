@@ -16,6 +16,10 @@
   const btnAudio = document.getElementById("btn-audio");
   const audioLabel = document.getElementById("audio-label");
   const btnReset = document.getElementById("btn-reset");
+  const hudLevel = document.getElementById("hud-level");
+  const hudLevelBar = document.getElementById("hud-level-bar");
+  const hudLevelStatus = document.getElementById("hud-level-status");
+  const hudModeTag = document.getElementById("hud-mode-tag");
 
   // Layout constants (shared between rendering and hit-testing)
   const UI = {
@@ -2173,6 +2177,32 @@
     ctx.restore();
   }
 
+  function syncHudRibbon() {
+    if (hudLevel) {
+      hudLevel.textContent = state.mode === "lab" ? "LAB" : String(state.shift).padStart(2, "0");
+    }
+    if (hudLevelBar) {
+      const pct = state.mode === "lab" ? Math.round((state.pressure / MAX_PSI) * 100) : Math.round(clamp(state.surveyProgress, 0, 100));
+      hudLevelBar.style.width = `${pct}%`;
+    }
+    if (hudLevelStatus) {
+      hudLevelStatus.textContent = state.mode === "lab"
+        ? "SANDBOX TELEMETRY"
+        : state.phase === "gameover"
+          ? "CASING BLOWOUT"
+          : state.phase === "paused"
+            ? "PAUSED"
+            : state.critical
+              ? "OVERPRESSURE!"
+              : state.inZone
+                ? "IN TARGET SYNC"
+                : "CALIBRATING...";
+    }
+    if (hudModeTag) {
+      hudModeTag.textContent = state.mode === "lab" ? "SANDBOX" : "SHIFT";
+    }
+  }
+
   // Main animation loop with delta-time clamping
   let lastTime = performance.now();
   function loop(now) {
@@ -2180,6 +2210,7 @@
     lastTime = now;
     update(dt);
     render();
+    syncHudRibbon();
     requestAnimationFrame(loop);
   }
 
